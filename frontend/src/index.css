@@ -1,0 +1,33 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/saira/wdth.css';
+
+@theme {
+  --font-sans: 'Saira Variable', system-ui, sans-serif;
+  --color-ink: #16213a;
+  --color-muted: #56617a;
+  --color-ground: #e9eef4;
+  --color-line: #cbd4e0;
+  --color-flag: #ffc629; /* pañuelo del árbitro: marca SIEMPRE lo que tú elegiste */
+  --color-turf: #14694a; /* ganador / acierto */
+  --color-miss: #a8321f;
+}
+
+@layer base {
+  body { @apply bg-ground text-ink font-sans antialiased; }
+  h1, h2 { font-stretch: 85%; @apply font-bold; }
+  h1 { @apply text-2xl; }
+  h2 { @apply text-xl; }
+  button:not(:disabled), select { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--color-turf); outline-offset: 2px; }
+}
+
+@layer components {
+  .btn { @apply inline-flex min-h-11 items-center justify-center rounded-md bg-ink px-4 font-semibold text-white disabled:opacity-50; }
+  .btn-quiet { @apply inline-flex min-h-11 items-center justify-center rounded-md border border-ink px-4 font-semibold disabled:opacity-50; }
+  .field { @apply min-h-11 w-full rounded-md border border-muted bg-white px-3; }
+
+  /* Las rayas de yarda del medio campo entre los dos equipos. */
+  .midfield {
+    background: repeating-linear-gradient(90deg, transparent 0 9px, rgb(255 255 255 / 0.35) 9px 10px) var(--color-turf);
+  }
+}
