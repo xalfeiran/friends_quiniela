@@ -4,9 +4,8 @@
 
 ```mermaid
 flowchart LR
-  U[Celular o navegador] --> W[Servidor web, un solo dominio]
-  W -->|/| S[React, archivos estáticos]
-  W -->|/api y /sanctum| L[Laravel]
+  U[Celular o navegador] -->|tu-dominio.com| S[React, archivos estáticos]
+  U -->|api.tu-dominio.com| L[Laravel]
   L --> D[(MySQL o PostgreSQL; SQLite en local)]
   L --> M[SMTP: recuperar contraseña]
   C[Cron, cada minuto] --> L
@@ -68,7 +67,7 @@ El calendario es compartido: un marcador se captura una vez y actualiza todas la
 | Puntos y costo no cambian después de crear la quiniela | Nadie cambia las reglas a medio juego | Un error obliga a borrarla y crearla de nuevo, solo posible sin predicciones ni depósitos |
 | Un link reutilizable por quiniela | Se comparte en un grupo de WhatsApp | Quien lo reciba puede entrar; por eso se puede cambiar y sacar gente |
 | Link de responsable de un solo uso | Da permisos | Si se pierde, el administrador genera otro |
-| Sesión con cookie (Sanctum), no token en el navegador | JavaScript no puede leer la credencial | Frontend y API deben compartir dominio |
+| Sesión con cookie (Sanctum), no token en el navegador | JavaScript no puede leer la credencial | Frontend y API deben compartir el dominio raíz, y CORS solo admite `FRONTEND_URL` |
 | Dinero en centavos enteros | Sin errores de redondeo | El frontend convierte |
 | Marcadores de ESPN sin contrato | Gratis y sin clave; todo lo específico está en una sola clase | No es oficial: puede fallar sin aviso, por eso existe la captura a mano |
 | Un partido cerrado nunca se reabre, ni si lo posponen | Las predicciones ajenas ya fueron visibles | Quien no eligió se queda sin elegir |

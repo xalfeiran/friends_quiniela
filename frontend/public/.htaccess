@@ -1,0 +1,16 @@
+DirectoryIndex index.html
+
+# Las rutas las resuelve React: lo que no sea un archivo real recibe index.html.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ index.html [L]
+</IfModule>
+
+# index.html apunta a archivos que cambian de nombre en cada versión: siempre se revalida.
+<IfModule mod_headers.c>
+    <Files "index.html">
+        Header set Cache-Control "no-cache"
+    </Files>
+</IfModule>

@@ -1,3 +1,6 @@
+// Vacío en local: Vite reenvía /api a Laravel. En producción, https://api.tu-dominio.com.
+const base = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
+
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) {
     super(message);
@@ -8,10 +11,11 @@ const cookie = (name: string) =>
   document.cookie.split('; ').find((c) => c.startsWith(`${name}=`))?.slice(name.length + 1);
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  if (method !== 'GET' && !cookie('XSRF-TOKEN')) await fetch('/sanctum/csrf-cookie');
+  if (method !== 'GET' && !cookie('XSRF-TOKEN')) await fetch(`${base}/sanctum/csrf-cookie`, { credentials: 'include' });
 
-  const response = await fetch(`/api${path}`, {
+  const response = await fetch(`${base}/api${path}`, {
     method,
+    credentials: 'include',
     headers: {
       Accept: 'application/json',
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),

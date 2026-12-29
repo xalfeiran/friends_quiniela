@@ -29,10 +29,13 @@ jobs:
       - name: Compilar
         working-directory: frontend
         run: |
+          : "${VITE_API_URL:?Falta la variable API_URL en GitHub}"
           npm ci
           npm run build
+        env:
+          VITE_API_URL: ${{ vars.API_URL }}
 
-      # Solo sube lo que cambió y solo borra lo que él mismo subió antes: no toca los archivos de Laravel.
+      # Solo sube lo que cambió y solo borra lo que él mismo subió antes.
       # Fijado por commit porque recibe la contraseña de FTP.
       - name: Subir por FTP
         uses: SamKirkland/FTP-Deploy-Action@110f9186c050f71550953127052e77650219c287 # v4.4.0

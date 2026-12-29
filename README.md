@@ -66,8 +66,22 @@ cd frontend && npm run build
 
 ## Producción
 
-- Sirve `frontend/dist` y la API en el **mismo dominio**: `/api` y `/sanctum` van a Laravel, y cualquier otra ruta a `index.html`.
-- En `.env`: `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, `FRONTEND_URL` (con `https://`), `SANCTUM_STATEFUL_DOMAINS` (sin `https://`), `SESSION_SECURE_COOKIE=true` y los datos de MySQL o PostgreSQL.
+- El frontend va en `https://tu-dominio.com` y la API en un subdominio, `https://api.tu-dominio.com`. Tienen que compartir el dominio raíz: con dominios distintos no funciona la sesión.
+- El subdominio de la API apunta a `backend/public`, nunca a `backend/`: expondría el `.env`.
+- En el `.env` de la API:
+
+  ```
+  APP_ENV=production
+  APP_DEBUG=false
+  APP_URL=https://api.tu-dominio.com
+  FRONTEND_URL=https://tu-dominio.com
+  SANCTUM_STATEFUL_DOMAINS=tu-dominio.com
+  SESSION_DOMAIN=.tu-dominio.com
+  SESSION_SECURE_COOKIE=true
+  ```
+
+  más los datos de MySQL o PostgreSQL. `FRONTEND_URL` debe ser exactamente la dirección que ve la gente; si usas `www`, redirige una a la otra.
+- La cookie de sesión llega a todos los subdominios de `tu-dominio.com`: no alojes ahí sitios de terceros.
 - Agrega el cron de los marcadores: `* * * * * cd /ruta/backend && php artisan schedule:run >> /dev/null 2>&1`.
 - Configura `MAIL_*` con un proveedor SMTP; sin eso nadie puede recuperar su contraseña.
 - Si hay un proxy o balanceador delante, configura `trustProxies` en `bootstrap/app.php`. Sin eso, todos comparten la IP del proxy en los límites de intentos.
@@ -78,8 +92,7 @@ cd frontend && npm run build
 Cada push a `main` compila el frontend y sube por FTP lo que cambió ([deploy.yml](.github/workflows/deploy.yml)). El backend **no** se despliega solo.
 Mientras no exista la variable `FTP_SERVER`, el despliegue se omite.
 
-El frontend va dentro de `backend/public` del servidor, junto a `index.php`: así comparte dominio con la API, y el `.htaccess` de esa carpeta reparte las rutas entre los dos.
-El dominio debe apuntar a esa carpeta `public`, nunca a la de arriba: expondría el `.env`.
+La carpeta del frontend solo lleva el resultado de la compilación; su `.htaccess` manda todas las rutas a `index.html`.
 
 En GitHub, **Settings, Secrets and variables, Actions**:
 
@@ -87,10 +100,11 @@ En GitHub, **Settings, Secrets and variables, Actions**:
 |---|---|---|
 | Secret | `FTP_USERNAME` | Usuario de FTP |
 | Secret | `FTP_PASSWORD` | Contraseña de FTP |
-| Variable | `FTP_SERVER_DIR` | La carpeta `public` vista desde FTP, con diagonal final: `quiniela/public/` |
+| Variable | `API_URL` | `https://api.tu-dominio.com` |
+| Variable | `FTP_SERVER_DIR` | La carpeta del frontend vista desde FTP, con diagonal final: `public_html/` |
 | Variable | `FTP_SERVER` | Servidor FTP. Créala al final: activa el despliegue |
 
-FTP manda la contraseña y los archivos sin cifrar. Usa una cuenta de FTP solo para esto, limitada a esa carpeta `public` (`FTP_SERVER_DIR` suele ser entonces `./`) y con una contraseña que no uses en otro lado. Si el hosting admite FTPS, cambia `protocol: ftp` por `ftps` en `deploy.yml`.
+FTP manda la contraseña y los archivos sin cifrar. Usa una cuenta de FTP solo para esto, limitada a esa carpeta (`FTP_SERVER_DIR` suele ser entonces `./`) y con una contraseña que no uses en otro lado. Si el hosting admite FTPS, cambia `protocol: ftp` por `ftps` en `deploy.yml`.
 
 ### Backend sin consola
 
