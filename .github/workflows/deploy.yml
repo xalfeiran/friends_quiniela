@@ -13,47 +13,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  frontend:
     # Se omite mientras el hosting no esté configurado (ver README, Producción).
     if: vars.FTP_SERVER != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 60 # la primera subida por FTP es lenta
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.4'
-          coverage: none
       - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Probar backend
-        working-directory: backend
-        run: |
-          composer install --no-interaction --no-progress
-          cp .env.example .env
-          php artisan key:generate
-          php artisan test
-
-      - name: Compilar frontend
+      - name: Compilar
         working-directory: frontend
         run: |
           npm ci
           npm run build
 
-      # Copia limpia: ni el .env de las pruebas ni archivos temporales salen de aquí.
-      - name: Preparar archivos
-        run: |
-          mkdir release
-          git archive HEAD:backend | tar -x -C release
-          rm -r release/tests
-          composer install --working-dir=release --no-dev --no-interaction --no-progress
-          cp -R frontend/dist/. release/public/
-
-      # Solo sube lo que cambió y solo borra lo que él mismo subió antes.
+      # Solo sube lo que cambió y solo borra lo que él mismo subió antes: no toca los archivos de Laravel.
       # Fijado por commit porque recibe la contraseña de FTP.
       - name: Subir por FTP
         uses: SamKirkland/FTP-Deploy-Action@110f9186c050f71550953127052e77650219c287 # v4.4.0
@@ -62,14 +41,6 @@ jobs:
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
           protocol: ftp # sin cifrar; si el hosting lo admite, ftps protege la contraseña
-          local-dir: ./release/
+          local-dir: ./frontend/dist/
           server-dir: ${{ vars.FTP_SERVER_DIR }}
-          state-name: .quiniela-deploy.json # lo lee quiniela:migrar
-          exclude: tests/** # reemplaza la lista por defecto, que omite los .gitignore que crean storage/
           log-level: minimal
-
-      # La migración corre después, en el siguiente minuto del cron del hosting.
-      - name: Comprobar que responde
-        run: curl --fail --silent --show-error --output /dev/null --retry 3 --max-time 30 "$DEPLOY_URL/up"
-        env:
-          DEPLOY_URL: ${{ vars.DEPLOY_URL }}
