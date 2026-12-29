@@ -1,3 +1,5 @@
+DirectoryIndex index.html index.php
+
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes
@@ -18,8 +20,19 @@
     RewriteCond %{REQUEST_URI} (.+)/$
     RewriteRule ^ %1 [L,R=308,NE]
 
-    # Send Requests To Front Controller...
+    # Laravel atiende la API...
+    RewriteCond %{REQUEST_URI} ^/(api|sanctum|up)(/|$)
+    RewriteRule ^ index.php [L]
+
+    # ...y la app React (index.html llega con el despliegue) todo lo demás.
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_FILENAME} !-f
-    RewriteRule ^ index.php [L]
+    RewriteRule ^ index.html [L]
+</IfModule>
+
+# index.html apunta a archivos que cambian de nombre en cada versión: siempre se revalida.
+<IfModule mod_headers.c>
+    <Files "index.html">
+        Header set Cache-Control "no-cache"
+    </Files>
 </IfModule>
