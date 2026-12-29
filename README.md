@@ -75,9 +75,9 @@ cd frontend && npm run build
 
 ### Despliegue automático (hosting compartido, por FTP)
 
-Cada push a `main` prueba el backend, compila el frontend y sube por FTPS lo que cambió ([deploy.yml](.github/workflows/deploy.yml)).
+Cada push a `main` prueba el backend, compila el frontend y sube por FTP lo que cambió ([deploy.yml](.github/workflows/deploy.yml)).
 Por FTP no se pueden ejecutar comandos, así que el cron del hosting migra la base en el minuto siguiente.
-Mientras no exista la variable `FTP_SERVER`, el despliegue se omite. El hosting necesita FTPS, cron, Apache o LiteSpeed y PHP 8.4.1 o superior.
+Mientras no exista la variable `FTP_SERVER`, el despliegue se omite. El hosting necesita FTP, cron, Apache o LiteSpeed y PHP 8.4.1 o superior.
 
 1. En el hosting, crea una carpeta **fuera de `public_html`**, por ejemplo `/home/usuario/quiniela`, y pon ahí el `.env` de producción, con su `APP_KEY` (genera una con `php artisan key:generate --show`).
 2. Apunta el dominio a la subcarpeta `public`: `/home/usuario/quiniela/public`. Nunca a la carpeta completa: expondría el `.env`.
@@ -95,8 +95,9 @@ Mientras no exista la variable `FTP_SERVER`, el despliegue se omite. El hosting 
 | Secret | `FTP_PASSWORD` | Contraseña de FTP |
 | Variable | `FTP_SERVER_DIR` | La carpeta vista desde FTP, con diagonal final: `quiniela/` |
 | Variable | `DEPLOY_URL` | `https://tu-dominio.com`, sin diagonal final |
-| Variable | `FTP_SERVER` | Servidor FTP, con el nombre que aparece en su certificado. Créala al final: activa el despliegue |
+| Variable | `FTP_SERVER` | Servidor FTP. Créala al final: activa el despliegue |
 
+- FTP manda la contraseña y los archivos sin cifrar. Usa una cuenta de FTP solo para esto, limitada a la carpeta de la app y con una contraseña que no uses en otro lado (con esa cuenta, `FTP_SERVER_DIR` suele ser `./`). Si el hosting admite FTPS, cambia `protocol: ftp` por `ftps` en `deploy.yml`.
 - El primer despliegue sube miles de archivos y tarda; los siguientes, solo los cambios. El sitio puede fallar un momento mientras suben.
 - El `.env` y los datos de `storage/` del servidor no se tocan. Lo que el panel escriba en `public/.htaccess` se pierde cuando ese archivo cambia.
 - Si una migración falla, el cron la reintenta cada minuto y los marcadores se detienen: revisa `storage/logs/laravel.log`.

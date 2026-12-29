@@ -55,14 +55,13 @@ jobs:
 
       # Solo sube lo que cambió y solo borra lo que él mismo subió antes.
       # Fijado por commit porque recibe la contraseña de FTP.
-      - name: Subir por FTPS
+      - name: Subir por FTP
         uses: SamKirkland/FTP-Deploy-Action@110f9186c050f71550953127052e77650219c287 # v4.4.0
         with:
           server: ${{ vars.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftps
-          security: strict
+          protocol: ftp # sin cifrar; si el hosting lo admite, ftps protege la contraseña
           local-dir: ./release/
           server-dir: ${{ vars.FTP_SERVER_DIR }}
           state-name: .quiniela-deploy.json # lo lee quiniela:migrar
