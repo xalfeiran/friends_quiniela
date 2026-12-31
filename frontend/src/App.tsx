@@ -10,6 +10,7 @@ import { Members } from './pages/Members';
 import { ForgotPassword, ResetPassword } from './pages/Password';
 import { Picks } from './pages/Picks';
 import { PoolLayout } from './pages/PoolLayout';
+import { Rules } from './pages/Rules';
 import type { Pool, User } from './types';
 import { Pending } from './ui';
 
@@ -38,6 +39,7 @@ export function App() {
         <Route path="/quiniela/:poolId" element={<PoolLayout />}>
           <Route index element={<Home />} />
           <Route path="predicciones" element={<Picks />} />
+          <Route path="reglas" element={<Rules />} />
           <Route path="participantes" element={<Members />} />
         </Route>
         <Route path="/admin" element={<AdminLayout />}>

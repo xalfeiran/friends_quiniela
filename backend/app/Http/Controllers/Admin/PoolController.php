@@ -33,6 +33,7 @@ class PoolController extends Controller
             'round_points.*' => ['required', 'integer', 'between:0,100'],
             'fee_type' => ['sometimes', Rule::enum(FeeType::class)],
             'fee_cents' => ['required_if:fee_type,flat,per_game', 'integer', 'between:1,100000000'],
+            'round_prize_cents' => ['sometimes', 'integer', 'between:0,100000000'],
         ]);
 
         $points = array_map(intval(...), $data['round_points'] ?? []) + RoundKind::defaultPointsMap();
@@ -49,6 +50,7 @@ class PoolController extends Controller
             'round_points' => $points,
             'fee_type' => $feeType,
             'fee_cents' => $feeType === FeeType::None ? 0 : $data['fee_cents'],
+            'round_prize_cents' => $feeType === FeeType::None ? 0 : ($data['round_prize_cents'] ?? 0),
         ]);
 
         return new PoolResource($pool->loadCount('members'));

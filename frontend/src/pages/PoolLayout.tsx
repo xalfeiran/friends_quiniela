@@ -20,9 +20,10 @@ export function PoolLayout() {
   return (
     <>
       <h1 className="pt-6">{pool.data.name}</h1>
-      <nav className="mt-2 mb-6 flex gap-6 border-b border-line">
+      <nav className="mt-2 mb-6 flex flex-wrap gap-x-6 border-b border-line">
         <NavLink end to={`/quiniela/${poolId}`} className={tabClass}>Inicio</NavLink>
         {pool.data.is_member && <NavLink to="predicciones" className={tabClass}>Predicciones</NavLink>}
+        <NavLink to="reglas" className={tabClass}>Reglas</NavLink>
         {pool.data.can_manage && <NavLink to="participantes" className={tabClass}>Participantes</NavLink>}
       </nav>
       <Outlet context={{ pool: pool.data, user }} />

@@ -41,8 +41,7 @@ erDiagram
   POOL_MEMBERS ||--o{ DEPOSITS : entrega
 
   GAMES { datetime starts_at "UTC" string status int away_score int home_score string external_id bool auto_sync }
-  POOLS { string invite_token string manager_token json round_points string fee_type int fee_cents }
-  POOL_MEMBERS { int tiebreaker_total }
+  POOLS { string invite_token string manager_token json round_points string fee_type int fee_cents int round_prize_cents }
   PICKS { int team_id "único por miembro y partido" }
   DEPOSITS { int amount_cents int recorded_by }
 ```
@@ -51,10 +50,14 @@ El calendario es compartido: un marcador se captura una vez y actualiza todas la
 
 ## Reglas del juego
 
-- **Cierre**: cada partido se cierra en su kickoff, según el reloj del servidor (`Game::isLocked`). Esa misma regla
-  revela las predicciones ajenas, así que no hay un momento en que se pueda copiar y todavía elegir.
-- **Puntos**: 1, 2, 4 y 8 por ronda; el administrador los ajusta al crear la quiniela. Con 0, la ronda no cuenta.
-- **Desempate**: total de puntos del Super Bowl. Si persiste el empate, comparten lugar (1, 1, 3).
+- **Cierre**: cada partido se cierra a las 12 de la noche del día anterior, hora del centro de México y según el reloj del
+  servidor (`Game::closesAt`). Esa misma regla revela las predicciones ajenas, así que no hay un momento en que se pueda copiar y todavía elegir.
+- **Equipos por definir**: un partido puede tener fecha y no equipos (`null`). Se ve, pero no admite predicciones ni marcador.
+- **Puntos**: 1, 2, 5 y 10 por ronda; el administrador los ajusta al crear la quiniela. Con 0, la ronda no cuenta.
+- **Empates**: comparten lugar (1, 1, 3). No hay desempate.
+- **Bolsa**: la suma de las cuotas que se deben, estén pagadas o no. Primero salen los premios por ronda; el resto se reparte 70/30.
+- **Premio por ronda**: para quien suma más puntos en cada ronda antes del Super Bowl. Si nadie suma, se queda en la bolsa final.
+- **Empate en dinero**: en primero se reparten el 100% y no hay segundo; en segundo se reparten el 30%.
 - **Costo**: por partido elegido, cuota única o sin costo. En "por partido", elegir ya genera el cargo aunque
   el partido no haya empezado; un partido pagado a medias cuenta como pendiente.
 
@@ -82,8 +85,8 @@ El calendario es compartido: un marcador se captura una vez y actualiza todas la
 | `POST /invitations/{token}/accept` | Con cuenta |
 | `GET /me`, `POST /logout`, `GET /pools` | Con cuenta |
 | `GET /pools/{id}`, `GET /pools/{id}/home` | Participante o administrador |
-| `GET /pools/{id}/games`, `PUT .../games/{game}/pick`, `PUT .../tiebreaker` | Participante |
-| `GET /pools/{id}/games/{game}/picks` | Participante, desde el kickoff |
+| `GET /pools/{id}/games`, `PUT .../games/{game}/pick` | Participante |
+| `GET /pools/{id}/games/{game}/picks` | Participante, desde el cierre |
 | `GET /pools/{id}/members`, `DELETE .../members/{member}`, `POST .../invite` | Responsable o administrador |
 | `POST .../members/{member}/deposits`, `DELETE .../deposits/{deposit}` | Responsable o administrador |
 | `GET, POST /admin/pools`, `DELETE /admin/pools/{id}`, `POST .../manager-invite` | Administrador |
@@ -95,7 +98,8 @@ Todas llevan el prefijo `/api`. Quien no pertenece a una quiniela recibe 404, no
 
 | Tema | Archivo |
 |---|---|
-| Tabla general y desempate | `backend/app/Services/Standings.php` |
+| Tabla general | `backend/app/Services/Standings.php` |
+| Premios | `backend/app/Services/Prizes.php` |
 | Deuda y saldo | `backend/app/Services/Balance.php` |
 | Últimos resultados y quién acertó | `backend/app/Services/RecentResults.php` |
 | Traer marcadores | `backend/app/Services/SyncGames.php` y `EspnScoreboard.php` |
@@ -105,5 +109,5 @@ Todas llevan el prefijo `/api`. Quien no pertenece a una quiniela recibe 404, no
 
 ## Lo que falta
 
-1. **Recordatorios** por correo antes del kickoff a quien no ha elegido.
+1. **Recordatorios** por correo antes del cierre a quien no ha elegido.
 2. **Temporada regular**: el modelo y los marcadores ya la admiten (`RoundKind::Regular`, posiciones 1 a 18); faltan las rondas en el seeder y su campo de puntos en la pantalla.

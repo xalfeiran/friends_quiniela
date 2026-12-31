@@ -8,6 +8,7 @@ export type Pool = {
   round_points: Record<RoundKind, number>;
   fee_type: 'none' | 'flat' | 'per_game';
   fee_cents: number;
+  round_prize_cents: number;
   manager_name: string | null;
   members_count: number;
   can_manage: boolean;
@@ -21,9 +22,11 @@ export type Team = { id: number; abbreviation: string; name: string; conference:
 export type Game = {
   id: number;
   round_id: number;
-  away_team: Team;
-  home_team: Team;
+  /** null: por definir */
+  away_team: Team | null;
+  home_team: Team | null;
   starts_at: string;
+  closes_at: string;
   status: 'scheduled' | 'live' | 'final';
   away_score: number | null;
   home_score: number | null;
@@ -35,7 +38,6 @@ export type Game = {
 export type SlipGame = Game & { my_team_id: number | null };
 export type Slip = {
   rounds: { id: number; name: string; kind: RoundKind; points: number; games: SlipGame[] }[];
-  tiebreaker: { total: number | null; locked: boolean };
 };
 
 export type Balance = {
@@ -54,9 +56,16 @@ export type Standing = {
   correct: number;
   games_played: number;
   balance: Balance;
-  tiebreaker_total: number | null;
 };
-export type PoolHome = { standings: Standing[]; recent_results: (Game & { round_name: string; hits: string[] })[] };
+export type Winner = { user_id: number; name: string; rank: number; amount_cents: number };
+export type Prizes = {
+  pot_cents: number;
+  unpaid_cents: number;
+  covers_rounds: boolean;
+  rounds: { round_id: number; name: string; prize_cents: number; complete: boolean; winners: Winner[] }[];
+  final: { prize_cents: number; complete: boolean; winners: Winner[] };
+};
+export type PoolHome = { standings: Standing[]; prizes: Prizes | null; recent_results: (Game & { round_name: string; hits: string[] })[] };
 
 export type Member = { id: number; name: string; email: string; is_manager: boolean; games_played: number; balance: Balance; deposits: { id: number; amount_cents: number; created_at: string }[] };
 export type Invitation = { pool_name: string; role: 'manager' | 'participant'; manager_name: string | null };

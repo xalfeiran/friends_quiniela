@@ -32,10 +32,6 @@ class PickController extends Controller
                     'my_team_id' => $picks[$game->id] ?? null,
                 ]),
             ]),
-            'tiebreaker' => [
-                'total' => $member->tiebreaker_total,
-                'locked' => (bool) $pool->superBowl()?->isLocked(),
-            ],
         ]]);
     }
 
@@ -46,11 +42,14 @@ class PickController extends Controller
 
         $teamId = (int) $request->validate(['team_id' => ['required', 'integer']])['team_id'];
 
+        if (! $game->hasTeams()) {
+            throw ValidationException::withMessages(['team_id' => 'Todavía no se sabe qué equipos juegan este partido.']);
+        }
         if (! $game->hasTeam($teamId)) {
             throw ValidationException::withMessages(['team_id' => 'Ese equipo no juega este partido.']);
         }
         if ($game->isLocked()) {
-            throw ValidationException::withMessages(['team_id' => 'El partido ya empezó y no se puede cambiar.']);
+            throw ValidationException::withMessages(['team_id' => 'Las predicciones de este partido ya cerraron.']);
         }
 
         Pick::updateOrCreate(
@@ -61,25 +60,12 @@ class PickController extends Controller
         return response()->json(['data' => ['game_id' => $game->id, 'my_team_id' => $teamId]]);
     }
 
-    public function tiebreaker(Request $request, Pool $pool): JsonResponse
-    {
-        $member = $this->member($request, $pool);
-        $data = $request->validate(['total' => ['required', 'integer', 'between:0,200']]);
-
-        if ($pool->superBowl()?->isLocked()) {
-            throw ValidationException::withMessages(['total' => 'El Super Bowl ya empezó y no se puede cambiar.']);
-        }
-        $member->update(['tiebreaker_total' => $data['total']]);
-
-        return response()->json(['data' => ['total' => $member->tiebreaker_total]]);
-    }
-
-    /** Qué eligió cada quien. Solo desde el kickoff, para que nadie copie. */
+    /** Qué eligió cada quien. Solo desde el cierre, para que nadie copie. */
     public function forGame(Request $request, Pool $pool, Game $game): JsonResponse
     {
         $this->member($request, $pool);
         $this->ensureGameInPool($pool, $game);
-        abort_unless($game->isLocked(), 403, 'Los picks se muestran cuando empieza el partido.');
+        abort_unless($game->isLocked(), 403, 'Las predicciones de los demás se muestran al cierre.');
 
         $picks = Pick::query()
             ->where('game_id', $game->id)

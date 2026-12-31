@@ -31,7 +31,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('pools/{pool}/games', [PickController::class, 'index']);
     Route::get('pools/{pool}/games/{game}/picks', [PickController::class, 'forGame']);
     Route::put('pools/{pool}/games/{game}/pick', [PickController::class, 'update']);
-    Route::put('pools/{pool}/tiebreaker', [PickController::class, 'tiebreaker']);
 
     // Responsable (y administrador)
     Route::get('pools/{pool}/members', [PoolController::class, 'members']);

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../api';
 import type { Slip, SlipGame } from '../types';
-import { ErrorText, Field, kickoff, Labeled, Pending } from '../ui';
+import { ErrorText, Field, kickoff, lastDay, Pending } from '../ui';
 import { usePool } from './PoolLayout';
 
 export function Picks() {
@@ -25,12 +25,12 @@ export function Picks() {
   });
 
   if (!slip.data) return <Pending error={slip.error} />;
-  const missing = slip.data.rounds.flatMap((r) => r.games).filter((g) => !g.locked && !g.my_team_id).length;
+  const missing = slip.data.rounds.flatMap((r) => r.games).filter((g) => hasTeams(g) && !g.locked && !g.my_team_id).length;
 
   return (
     <div className="space-y-10">
       <div>
-        <p>Toca al equipo que crees que gana. Se guarda solo y lo puedes cambiar hasta que empiece el partido.</p>
+        <p>Toca al equipo que crees que gana. Se guarda solo y lo puedes cambiar hasta las 12 de la noche del día anterior al partido (hora del centro de México).</p>
         {missing > 0 && <p className="mt-2 font-bold">{missing === 1 ? 'Te falta 1 partido por elegir.' : `Te faltan ${missing} partidos por elegir.`}</p>}
         <ErrorText error={pick.error} />
       </div>
@@ -49,21 +49,24 @@ export function Picks() {
                   <span>{kickoff(game.starts_at)}</span>
                   <Status game={game} />
                 </p>
-                <Field game={game} picked={game.my_team_id} onPick={game.locked ? undefined : (teamId) => pick.mutate({ game, teamId })} />
-                {game.locked && <Others poolId={pool.id} game={game} />}
+                <Field game={game} picked={game.my_team_id} onPick={game.locked || !hasTeams(game) ? undefined : (teamId) => pick.mutate({ game, teamId })} />
+                {!game.locked && <p className="mt-1 text-sm">Cierra al terminar el <strong>{lastDay(game.closes_at)}</strong>.</p>}
+                {game.locked && hasTeams(game) && <Others poolId={pool.id} game={game} />}
               </li>
             ))}
           </ul>
         </section>
       ))}
-
-      <Tiebreaker poolId={pool.id} value={slip.data.tiebreaker} onSaved={() => queryClient.invalidateQueries({ queryKey: key })} />
     </div>
   );
 }
 
+const hasTeams = (game: SlipGame) => game.away_team !== null && game.home_team !== null;
+
 function Status({ game }: { game: SlipGame }) {
+  if (!hasTeams(game)) return <span>Equipos por definir</span>;
   if (!game.locked) return <span>{game.my_team_id ? 'Elegido' : 'Sin elegir'}</span>;
+  if (game.status === 'scheduled' && Date.parse(game.starts_at) > Date.now()) return <span className="font-semibold text-ink">Cerrado</span>;
   if (game.status !== 'final') return <span className="font-semibold text-ink">En juego</span>;
   if (!game.my_team_id) return <span>No elegiste</span>;
   return game.my_team_id === game.winner_team_id
@@ -78,39 +81,17 @@ function Others({ poolId, game }: { poolId: number; game: SlipGame }) {
     queryFn: () => api.get<{ name: string; team_id: number }[]>(`/pools/${poolId}/games/${game.id}/picks`),
     enabled: open,
   });
-  const names = (teamId: number) => picks.data?.filter((p) => p.team_id === teamId).map((p) => p.name).join(', ') || 'nadie';
+  const names = (teamId?: number) => picks.data?.filter((p) => p.team_id === teamId).map((p) => p.name).join(', ') || 'nadie';
 
   return (
     <details className="mt-1" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className="flex min-h-11 cursor-pointer items-center underline underline-offset-4">Ver qué eligieron los demás</summary>
       {picks.data ? (
         <p>
-          <strong>{game.away_team.abbreviation}:</strong> {names(game.away_team.id)}<br />
-          <strong>{game.home_team.abbreviation}:</strong> {names(game.home_team.id)}
+          <strong>{game.away_team?.abbreviation}:</strong> {names(game.away_team?.id)}<br />
+          <strong>{game.home_team?.abbreviation}:</strong> {names(game.home_team?.id)}
         </p>
       ) : <Pending error={picks.error} />}
     </details>
-  );
-}
-
-function Tiebreaker({ poolId, value, onSaved }: { poolId: number; value: Slip['tiebreaker']; onSaved: () => void }) {
-  const [total, setTotal] = useState(value.total?.toString() ?? '');
-  const save = useMutation({
-    mutationFn: () => api.put(`/pools/${poolId}/tiebreaker`, { total: Number(total) }),
-    onSuccess: onSaved,
-  });
-  const saved = value.total !== null && total === String(value.total);
-
-  return (
-    <section>
-      <h2 className="mb-2">Desempate</h2>
-      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
-        <Labeled label="¿Cuántos puntos sumarán los dos equipos en el Super Bowl?" hint="Si hay empate en la tabla, gana quien más se acerque.">
-          <input className="field max-w-32" type="number" inputMode="numeric" min={0} max={200} required disabled={value.locked} value={total} onChange={(e) => setTotal(e.target.value)} />
-        </Labeled>
-        <ErrorText error={save.error} />
-        {!value.locked && <button className="btn" disabled={save.isPending || saved}>{saved ? 'Desempate guardado' : 'Guardar desempate'}</button>}
-      </form>
-    </section>
   );
 }

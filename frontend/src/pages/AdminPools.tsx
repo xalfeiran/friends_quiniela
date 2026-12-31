@@ -25,10 +25,12 @@ export function AdminLayout() {
 const ROUNDS: [RoundKind, string, number][] = [
   ['wild_card', 'Comodines', 1],
   ['divisional', 'Divisional', 2],
-  ['conference', 'Conferencia', 4],
-  ['super_bowl', 'Super Bowl', 8],
+  ['conference', 'Conferencia', 5],
+  ['super_bowl', 'Super Bowl', 10],
 ];
-const DEFAULT_FEE = '50';
+// $650 = 13 partidos de $50.
+const DEFAULT_FEES = { flat: '650', per_game: '50', none: '' };
+const DEFAULT_ROUND_PRIZE = '500';
 const DEFAULTS = Object.fromEntries(ROUNDS.map(([kind, , points]) => [kind, points]));
 
 export function AdminPools() {
@@ -38,17 +40,19 @@ export function AdminPools() {
   const [name, setName] = useState('');
   const [points, setPoints] = useState<Record<string, number>>(DEFAULTS);
 
-  const [feeType, setFeeType] = useState<Pool['fee_type']>('per_game');
-  const [fee, setFee] = useState(DEFAULT_FEE);
+  const [feeType, setFeeType] = useState<Pool['fee_type']>('flat');
+  const [fee, setFee] = useState(DEFAULT_FEES.flat);
+  const [roundPrize, setRoundPrize] = useState(DEFAULT_ROUND_PRIZE);
+  const changeFeeType = (type: Pool['fee_type']) => { setFeeType(type); setFee(DEFAULT_FEES[type]); };
 
   const create = useMutation({
     mutationFn: () => api.post<Pool>('/admin/pools', {
       name,
       round_points: points,
       fee_type: feeType,
-      ...(feeType === 'none' ? {} : { fee_cents: toCents(fee) }),
+      ...(feeType === 'none' ? {} : { fee_cents: toCents(fee), round_prize_cents: toCents(roundPrize) }),
     }),
-    onSuccess: () => { setName(''); setFee(DEFAULT_FEE); setPoints(DEFAULTS); return refresh(); },
+    onSuccess: () => { setName(''); changeFeeType('flat'); setRoundPrize(DEFAULT_ROUND_PRIZE); setPoints(DEFAULTS); return refresh(); },
   });
   const replace = useMutation({ mutationFn: (id: number) => api.post(`/admin/pools/${id}/manager-invite`), onSuccess: refresh });
 
@@ -75,15 +79,20 @@ export function AdminPools() {
         </fieldset>
         <div className="grid gap-4 sm:grid-cols-2">
           <Labeled label="Costo para participar">
-            <select className="field" value={feeType} onChange={(e) => setFeeType(e.target.value as Pool['fee_type'])}>
-              <option value="per_game">Por partido elegido</option>
+            <select className="field" value={feeType} onChange={(e) => changeFeeType(e.target.value as Pool['fee_type'])}>
               <option value="flat">Cuota única</option>
+              <option value="per_game">Por partido elegido</option>
               <option value="none">Sin costo</option>
             </select>
           </Labeled>
           {feeType !== 'none' && (
             <Labeled label={feeType === 'flat' ? 'Monto de la cuota' : 'Precio por partido'}>
               <input className="field" type="number" inputMode="decimal" min="0.01" step="0.01" required value={fee} onChange={(e) => setFee(e.target.value)} />
+            </Labeled>
+          )}
+          {feeType !== 'none' && (
+            <Labeled label="Premio de cada ronda" hint="Para quien gane cada ronda antes del Super Bowl. El resto de la bolsa se reparte 70/30 al final. Con 0, no hay premio por ronda.">
+              <input className="field" type="number" inputMode="decimal" min="0" step="0.01" required value={roundPrize} onChange={(e) => setRoundPrize(e.target.value)} />
             </Labeled>
           )}
         </div>

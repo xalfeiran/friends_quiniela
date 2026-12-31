@@ -8,6 +8,7 @@ use App\Models\Game;
 use App\Models\Round;
 use App\Models\Season;
 use App\Models\Team;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
@@ -62,6 +63,7 @@ class SyncGames
         $game = Game::query()->where('external_id', $data['external_id'])->first()
             ?? $round->games()->whereNull('external_id')
                 ->where('away_team_id', $awayId)->where('home_team_id', $homeId)->first()
+            ?? $this->nearestWithoutTeams($round, $data['starts_at'])
             ?? new Game(['round_id' => $round->id, 'away_team_id' => $awayId, 'home_team_id' => $homeId]);
 
         if (! $game->auto_sync) {
@@ -78,8 +80,11 @@ class SyncGames
 
         $game->external_id = $data['external_id'];
         // Una vez cerrado no se reabre: las predicciones de los demás ya fueron visibles.
-        if (! $game->exists || ! $game->isLocked()) {
-            $game->starts_at = $data['starts_at'];
+        $wasLocked = $game->exists && $game->isLocked();
+        $previousStart = $game->starts_at;
+        $game->starts_at = $data['starts_at'];
+        if ($wasLocked && ! $game->isLocked()) {
+            $game->starts_at = $previousStart;
         }
 
         $goesBack = $data['status'] === GameStatus::Scheduled
@@ -96,5 +101,13 @@ class SyncGames
         $game->save();
 
         return $dirty;
+    }
+
+    /** El partido "por definir" de la ronda con el horario más parecido, para llenarlo en vez de duplicarlo. */
+    private function nearestWithoutTeams(Round $round, Carbon $startsAt): ?Game
+    {
+        return $round->games()->whereNull('external_id')->whereNull('away_team_id')->whereNull('home_team_id')->get()
+            ->sortBy(fn (Game $game) => abs($game->starts_at->getTimestamp() - $startsAt->getTimestamp()))
+            ->first();
     }
 }

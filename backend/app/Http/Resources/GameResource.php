@@ -15,6 +15,7 @@ class GameResource extends JsonResource
             'away_team' => $this->awayTeam,
             'home_team' => $this->homeTeam,
             'starts_at' => $this->starts_at->toIso8601ZuluString(),
+            'closes_at' => $this->closesAt()->toIso8601ZuluString(),
             'status' => $this->status,
             'away_score' => $this->away_score,
             'home_score' => $this->home_score,

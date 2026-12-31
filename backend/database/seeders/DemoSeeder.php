@@ -59,16 +59,17 @@ class DemoSeeder extends Seeder
             'manager_id' => $users[0]->id,
             'name' => 'Quiniela de la oficina',
             'invite_token' => Pool::newToken(),
-            'fee_type' => 'per_game',
-            'fee_cents' => 5000,
+            'fee_type' => 'flat',
+            'fee_cents' => 65000,
+            'round_prize_cents' => 50000,
             'round_points' => RoundKind::defaultPointsMap(),
         ]);
 
         // 1 = eligió al local, 0 = al visitante; un renglón por persona.
         foreach ([[1, 0, 1], [1, 1, 0], [0, 0, 0], [0, 1, 1]] as $i => $choices) {
-            $member = $pool->members()->create(['user_id' => $users[$i]->id, 'tiebreaker_total' => 41 + $i * 3]);
-            // Ana al corriente, Beto debe 2 partidos, Carla nada depositado, Diego con saldo a favor.
-            if ($amount = [15000, 5000, 0, 20000][$i]) {
+            $member = $pool->members()->create(['user_id' => $users[$i]->id]);
+            // Ana al corriente, Beto pagó una parte, Carla nada, Diego con saldo a favor.
+            if ($amount = [65000, 30000, 0, 70000][$i]) {
                 $member->deposits()->create(['amount_cents' => $amount, 'recorded_by' => $users[0]->id]);
             }
             foreach ($choices as $g => $home) {

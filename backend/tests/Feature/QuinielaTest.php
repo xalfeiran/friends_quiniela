@@ -163,7 +163,7 @@ class QuinielaTest extends TestCase
             ->assertJsonPath('data.standings.0.name', 'Ana');
     }
 
-    public function test_el_pick_se_puede_cambiar_hasta_el_kickoff(): void
+    public function test_el_pick_se_puede_cambiar_hasta_la_medianoche_anterior(): void
     {
         $ana = $this->user('Ana');
         $pool = $this->pool($ana);
@@ -175,12 +175,18 @@ class QuinielaTest extends TestCase
 
         $this->pick($pool, $ana, $game, Team::where('abbreviation', 'DAL')->value('id'))->assertUnprocessable();
 
-        $this->travelTo($game->starts_at);
+        // Sábado 19:15 en el centro de México ya es domingo en UTC: cuenta el día local.
+        $this->travelTo('2027-01-13 12:00:00');
+        $game->update(['starts_at' => '2027-01-17 01:15:00']);
+        $this->getJson("/api/pools/{$pool->id}/games")->assertJsonPath('data.rounds.0.games.0.closes_at', '2027-01-16T06:00:00Z');
+        $this->travelTo('2027-01-16 05:59:59');
+        $this->pick($pool, $ana, $game, $game->away_team_id)->assertOk();
+        $this->travelTo('2027-01-16 06:00:00');
         $this->pick($pool, $ana, $game, $game->home_team_id)->assertUnprocessable();
         $this->assertDatabaseHas('picks', ['team_id' => $game->away_team_id]);
     }
 
-    public function test_los_picks_ajenos_son_secretos_hasta_el_kickoff(): void
+    public function test_los_picks_ajenos_son_secretos_hasta_el_cierre(): void
     {
         [$ana, $beto] = [$this->user('Ana'), $this->user('Beto')];
         $pool = $this->pool($ana);
@@ -190,7 +196,7 @@ class QuinielaTest extends TestCase
 
         $url = "/api/pools/{$pool->id}/games/{$game->id}/picks";
         $this->actingAs($beto)->getJson($url)->assertForbidden();
-        $this->travelTo($game->starts_at);
+        $this->travelTo($game->closesAt());
         $this->getJson($url)->assertOk()->assertExactJson(['data' => [['name' => 'Ana', 'team_id' => $game->home_team_id]]]);
     }
 
@@ -204,7 +210,7 @@ class QuinielaTest extends TestCase
         $this->getJson("/api/pools/{$pool->id}/games")->assertJsonCount(3, 'data.rounds');
     }
 
-    public function test_tabla_puntos_por_ronda_desempate_y_correccion_de_marcador(): void
+    public function test_tabla_puntos_por_ronda_empates_y_correccion_de_marcador(): void
     {
         [$ana, $beto, $carla] = [$this->user('Ana'), $this->user('Beto'), $this->user('Carla')];
         $pool = $this->pool($ana);
@@ -218,9 +224,6 @@ class QuinielaTest extends TestCase
         $this->pick($pool, $beto, $wild, $wild->home_team_id);
         $this->pick($pool, $beto, $super, $super->home_team_id);
         $this->pick($pool, $carla, $wild, $wild->away_team_id);
-        foreach ([[$ana, 60], [$beto, 45]] as [$user, $total]) {
-            $this->actingAs($user)->putJson("/api/pools/{$pool->id}/tiebreaker", ['total' => $total])->assertOk();
-        }
 
         $table = fn () => collect($this->actingAs($ana)->getJson("/api/pools/{$pool->id}/home")->assertOk()->json('data.standings'))
             ->map(fn ($r) => [$r['rank'], $r['name'], $r['points']])->all();
@@ -229,11 +232,10 @@ class QuinielaTest extends TestCase
         $this->assertSame([[1, 'Ana', 1], [1, 'Beto', 1], [3, 'Carla', 0]], $table());
 
         $super->update(['status' => 'final', 'away_score' => 20, 'home_score' => 24]);
-        $this->assertSame([[1, 'Beto', 9], [2, 'Ana', 9], [3, 'Carla', 0]], $table());
-        $this->putJson("/api/pools/{$pool->id}/tiebreaker", ['total' => 44])->assertUnprocessable();
+        $this->assertSame([[1, 'Ana', 11], [1, 'Beto', 11], [3, 'Carla', 0]], $table());
 
         $wild->update(['away_score' => 21]);
-        $this->assertSame([[1, 'Beto', 8], [2, 'Ana', 8], [3, 'Carla', 1]], $table());
+        $this->assertSame([[1, 'Ana', 10], [1, 'Beto', 10], [3, 'Carla', 1]], $table());
     }
 
     public function test_solo_admin_carga_partidos_y_en_playoffs_no_hay_empate(): void
@@ -334,5 +336,108 @@ class QuinielaTest extends TestCase
         $this->postJson('/api/login', $bad, $spa)->assertTooManyRequests();
         $this->postJson('/api/login', ['email' => 'ana@example.com', 'password' => 'password'], $spa)->assertOk();
         $this->postJson('/api/forgot-password', $bad, $spa)->assertNoContent();
+    }
+
+    public function test_un_partido_cerrado_no_se_reabre_desde_administracion(): void
+    {
+        $game = $this->game();
+        $url = "/api/admin/games/{$game->id}";
+        $this->actingAs($this->admin())->patchJson($url, ['status' => 'live'])->assertOk();
+        $this->patchJson($url, ['status' => 'scheduled'])->assertUnprocessable();
+        $this->assertTrue($game->fresh()->isLocked());
+    }
+
+    /** @return ?array<string, mixed> */
+    private function prizes(Pool $pool, User $user): ?array
+    {
+        return $this->actingAs($user)->getJson("/api/pools/{$pool->id}/home")->assertOk()->json('data.prizes');
+    }
+
+    private function amounts(array $winners): array
+    {
+        return array_column($winners, 'amount_cents', 'name');
+    }
+
+    public function test_premios_por_ronda_bolsa_final_y_empates(): void
+    {
+        $users = array_map($this->user(...), ['Ana', 'Beto', 'Carla', 'Diego']);
+        [$ana, $beto, $carla, $diego] = $users;
+        $pool = $this->pool($ana);
+        $pool->update(['fee_type' => 'flat', 'fee_cents' => 65000, 'round_prize_cents' => 50000]);
+        foreach ([$beto, $carla, $diego] as $user) {
+            $this->join($pool, $user);
+        }
+
+        // Bolsa 4 x $650 = $2,600, menos 3 rondas de $500 = $1,100.
+        $prizes = $this->prizes($pool, $ana);
+        $this->assertSame([260000, 260000, 110000], [$prizes['pot_cents'], $prizes['unpaid_cents'], $prizes['final']['prize_cents']]);
+        $this->assertCount(3, $prizes['rounds']);
+        $this->assertSame([], $prizes['final']['winners']);
+
+        $games = [];
+        foreach ([['KC', 'BUF'], ['DAL', 'GB'], ['SF', 'SEA'], ['LAR', 'TB'], ['BAL', 'PIT'], ['HOU', 'DEN']] as [$away, $home]) {
+            $games[] = $this->game(RoundKind::WildCard, $away, $home);
+        }
+        // Aciertos: Ana 3, Beto 2, Carla 1, Diego 1.
+        foreach ([3, 2, 1, 1] as $i => $hits) {
+            foreach ($games as $g => $game) {
+                $this->pick($pool, $users[$i], $game, $g < $hits ? $game->home_team_id : $game->away_team_id)->assertOk();
+            }
+        }
+        $finish = fn (Game $game) => $game->update(['status' => 'final', 'away_score' => 3, 'home_score' => 7]);
+        array_map($finish, array_slice($games, 0, 5));
+        $this->assertFalse($this->prizes($pool, $ana)['rounds'][0]['complete']);
+        $finish($games[5]);
+
+        $prizes = $this->prizes($pool, $ana);
+        $this->assertTrue($prizes['rounds'][0]['complete']);
+        $this->assertSame(['Ana' => 50000], $this->amounts($prizes['rounds'][0]['winners']));
+        $this->assertFalse($prizes['final']['complete']);
+        $this->assertSame(['Ana' => 77000, 'Beto' => 33000], $this->amounts($prizes['final']['winners'])); // 70 / 30
+
+        // Beto queda igual que Carla y Diego: empate de tres en segundo lugar, 30% entre los tres.
+        $pool->members()->where('user_id', $beto->id)->first()->picks()->where('game_id', $games[1]->id)->update(['team_id' => $games[1]->away_team_id]);
+        $this->assertSame(['Ana' => 77000, 'Beto' => 11000, 'Carla' => 11000, 'Diego' => 11000], $this->amounts($this->prizes($pool, $ana)['final']['winners']));
+
+        // Ana también baja a 1: empatan los cuatro en primero y se reparten todo.
+        $pool->members()->where('user_id', $ana->id)->first()->picks()->whereIn('game_id', [$games[1]->id, $games[2]->id])->get()
+            ->each(fn ($pick) => $pick->update(['team_id' => Game::find($pick->game_id)->away_team_id]));
+        $prizes = $this->prizes($pool, $ana);
+        $this->assertSame(array_fill_keys(['Ana', 'Beto', 'Carla', 'Diego'], 12500), $this->amounts($prizes['rounds'][0]['winners']));
+        $this->assertSame(array_fill_keys(['Ana', 'Beto', 'Carla', 'Diego'], 27500), $this->amounts($prizes['final']['winners']));
+    }
+
+    public function test_reparto_exacto_ronda_sin_ganador_y_quiniela_sin_costo(): void
+    {
+        $users = array_map($this->user(...), ['Ana', 'Beto', 'Carla']);
+        $pool = $this->pool($users[0], ['wild_card' => 0, 'divisional' => 0]);
+        $this->assertNull($this->prizes($pool, $users[0]));
+        $pool->update(['fee_type' => 'flat', 'fee_cents' => 65000, 'round_prize_cents' => 50000]);
+        $this->join($pool, $users[1]);
+        $this->join($pool, $users[2]);
+
+        $games = [$this->game(RoundKind::Conference), $this->game(RoundKind::Conference, 'DAL', 'GB')];
+        foreach ($users as $user) {
+            $this->pick($pool, $user, $games[0], $games[0]->home_team_id)->assertOk();
+        }
+        foreach ($games as $game) {
+            $game->update(['status' => 'final', 'away_score' => 3, 'home_score' => 7]);
+        }
+        // $500 entre tres: los centavos cuadran.
+        $this->assertSame([16667, 16667, 16666], array_values($this->amounts($this->prizes($pool, $users[0])['rounds'][0]['winners'])));
+
+        // Nadie acierta: el premio de la ronda pasa a la bolsa final.
+        $games[0]->update(['away_score' => 10]);
+        $prizes = $this->prizes($pool, $users[0]);
+        $this->assertSame([[], 195000], [$prizes['rounds'][0]['winners'], $prizes['final']['prize_cents']]);
+    }
+
+    public function test_crear_quiniela_guarda_el_premio_por_ronda_y_los_puntos_del_reglamento(): void
+    {
+        $this->actingAs($this->admin())->postJson('/api/admin/pools', [
+            'name' => 'X', 'fee_type' => 'flat', 'fee_cents' => 65000, 'round_prize_cents' => 50000,
+        ])->assertCreated()->assertJsonPath('data.round_prize_cents', 50000)->assertJsonPath('data.round_points', [
+            'regular' => 0, 'wild_card' => 1, 'divisional' => 2, 'conference' => 5, 'super_bowl' => 10,
+        ]);
     }
 }

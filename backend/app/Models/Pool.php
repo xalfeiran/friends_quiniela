@@ -11,10 +11,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
-#[Fillable(['season_id', 'manager_id', 'name', 'invite_token', 'manager_token', 'round_points', 'fee_type', 'fee_cents'])]
+#[Fillable(['season_id', 'manager_id', 'name', 'invite_token', 'manager_token', 'round_points', 'fee_type', 'fee_cents', 'round_prize_cents'])]
 class Pool extends Model
 {
-    protected $attributes = ['fee_type' => 'none', 'fee_cents' => 0];
+    protected $attributes = ['fee_type' => 'none', 'fee_cents' => 0, 'round_prize_cents' => 0];
 
     public function season(): BelongsTo
     {
@@ -45,15 +45,6 @@ class Pool extends Model
             ->orderBy('position');
     }
 
-    public function superBowl(): ?Game
-    {
-        return Game::query()
-            ->whereHas('round', fn (Builder $q) => $q
-                ->where('season_id', $this->season_id)
-                ->where('kind', RoundKind::SuperBowl))
-            ->first();
-    }
-
     public static function newToken(): string
     {
         return Str::random(40);
@@ -61,6 +52,6 @@ class Pool extends Model
 
     protected function casts(): array
     {
-        return ['round_points' => 'array', 'manager_id' => 'integer', 'fee_type' => FeeType::class, 'fee_cents' => 'integer'];
+        return ['round_points' => 'array', 'manager_id' => 'integer', 'fee_type' => FeeType::class, 'fee_cents' => 'integer', 'round_prize_cents' => 'integer'];
     }
 }

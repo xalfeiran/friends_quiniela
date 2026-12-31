@@ -43,6 +43,17 @@ Los partidos son inventados. Todas las cuentas usan la contraseña `password`:
 
 En local, los correos de recuperación no se envían: quedan escritos en `backend/storage/logs/laravel.log`.
 
+## Calendario con equipos por definir
+
+Carga los 13 partidos de playoffs con fecha y hora, y los equipos como "TBD". Se puede repetir: no duplica.
+
+```bash
+cd backend && php artisan db:seed --class=PlayoffScheduleSeeder --force
+```
+
+Los equipos se llenan solos cuando el proveedor los confirma, o a mano en **Administración, Partidos**. Hasta entonces nadie puede elegir en ese partido.
+Las horas son las publicadas al 30 de diciembre de 2026 y pueden cambiar. Si hay partidos de prueba en la base, bórralos antes.
+
 ## Marcadores automáticos
 
 La fuente es el marcador público de ESPN: gratis y sin clave, pero **no oficial**, así que puede cambiar o dejar de responder sin aviso.

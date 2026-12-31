@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../api';
-import type { AdminGames, Game } from '../types';
+import type { AdminGames, Game, Team } from '../types';
 import { ErrorText, kickoff, Labeled, Pending } from '../ui';
 
 const EMPTY = { round_id: '', away_team_id: '', home_team_id: '', starts_at: '' };
@@ -60,7 +60,9 @@ export function AdminGamesPage() {
         <section key={round.id}>
           <h2 className="mb-3">{round.name}</h2>
           <ul className="divide-y divide-line rounded-md bg-white">
-            {round.games.map((game) => <GameRow key={[game.id, game.status, game.away_score, game.home_score].join()} game={game} onSaved={refresh} />)}
+            {round.games.map((game) => (game.away_team && game.home_team
+              ? <GameRow key={[game.id, game.status, game.away_score, game.home_score].join()} game={game} away={game.away_team} home={game.home_team} onSaved={refresh} />
+              : <UndefinedRow key={[game.id, game.starts_at].join()} game={game} teams={teams} onSaved={refresh} />))}
           </ul>
         </section>
       ))}
@@ -68,7 +70,7 @@ export function AdminGamesPage() {
   );
 }
 
-function GameRow({ game, onSaved }: { game: Game; onSaved: () => Promise<void> }) {
+function GameRow({ game, away, home, onSaved }: { game: Game; away: Team; home: Team; onSaved: () => Promise<void> }) {
   const [form, setForm] = useState({ away: game.away_score?.toString() ?? '', home: game.home_score?.toString() ?? '', status: game.status });
   const score = (value: string) => (value === '' ? null : Number(value));
   const save = useMutation({
@@ -89,8 +91,8 @@ function GameRow({ game, onSaved }: { game: Game; onSaved: () => Promise<void> }
     <li className="space-y-2 px-4 py-4">
       <p className="text-sm text-muted">{kickoff(game.starts_at)}</p>
       <form className="flex flex-wrap items-center gap-3" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
-        {input('away', game.away_team.abbreviation)}
-        {input('home', game.home_team.abbreviation)}
+        {input('away', away.abbreviation)}
+        {input('home', home.abbreviation)}
         <select className="field w-auto" aria-label="Estado" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as Game['status'] })}>
           <option value="scheduled">Programado</option>
           <option value="live">En juego</option>
@@ -106,6 +108,46 @@ function GameRow({ game, onSaved }: { game: Game; onSaved: () => Promise<void> }
         </p>
       )}
       <ErrorText error={save.error ?? remove.error ?? automate.error} />
+    </li>
+  );
+}
+
+/** Valor para <input type="datetime-local">, en la hora de este dispositivo. */
+const localInput = (iso: string) => {
+  const date = new Date(iso);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+};
+
+/** Partido con fecha y sin equipos: al guardarlos se abre a predicciones y sigue en automático. */
+function UndefinedRow({ game, teams, onSaved }: { game: Game; teams: Team[]; onSaved: () => Promise<void> }) {
+  const [form, setForm] = useState({ away: '', home: '', starts_at: localInput(game.starts_at) });
+  const save = useMutation({
+    mutationFn: () => api.patch(`/admin/games/${game.id}`, {
+      away_team_id: Number(form.away), home_team_id: Number(form.home), starts_at: new Date(form.starts_at).toISOString(), auto_sync: true,
+    }),
+    onSuccess: onSaved,
+  });
+  const select = (key: 'away' | 'home', label: string) => (
+    <Labeled label={label}>
+      <select className="field" required value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })}>
+        <option value="" disabled>Por definir</option>
+        {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+      </select>
+    </Labeled>
+  );
+
+  return (
+    <li className="space-y-3 px-4 py-4">
+      <p className="text-sm text-muted">{kickoff(game.starts_at)}, equipos por definir</p>
+      <form className="grid gap-3 sm:grid-cols-3" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+        {select('away', 'Visitante')}
+        {select('home', 'Local')}
+        <Labeled label="Fecha y hora">
+          <input className="field" type="datetime-local" required value={form.starts_at} onChange={(e) => setForm({ ...form, starts_at: e.target.value })} />
+        </Labeled>
+        <button className="btn sm:justify-self-start" disabled={save.isPending}>Guardar equipos</button>
+      </form>
+      <ErrorText error={save.error} />
     </li>
   );
 }

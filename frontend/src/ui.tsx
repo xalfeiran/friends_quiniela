@@ -5,6 +5,10 @@ import type { Balance, Game, Team } from './types';
 export const kickoff = (iso: string) =>
   new Intl.DateTimeFormat('es-MX', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
 
+/** "vie, 15 ene": el último día para elegir. closes_at es la medianoche con la que ese día termina. */
+export const lastDay = (closesAt: string) =>
+  new Intl.DateTimeFormat('es-MX', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'America/Mexico_City' }).format(new Date(Date.parse(closesAt) - 60_000));
+
 export function ErrorText({ error }: { error: Error | null }) {
   return error ? <p role="alert" className="font-semibold text-miss">{error.message}</p> : null;
 }
@@ -62,22 +66,22 @@ type FieldProps = {
 
 /** Un partido como cancha: cada equipo es una zona de anotación y tu elección la pinta. */
 export function Field({ game, picked, onPick }: FieldProps) {
-  const side = (team: Team, score: number | null, home: boolean) => {
-    const isPicked = picked === team.id;
-    const won = game.winner_team_id === team.id;
+  const side = (team: Team | null, score: number | null, home: boolean) => {
+    const isPicked = team !== null && picked === team.id;
+    const won = team !== null && game.winner_team_id === team.id;
     const color = isPicked ? 'bg-flag' : 'bg-white';
     const content = (
       <span className={`flex h-full w-full items-center justify-between gap-2 px-3 py-2 ${home ? 'flex-row-reverse text-right' : 'text-left'}`}>
         <span className="min-w-0">
-          <span className="block text-2xl leading-none font-bold" style={{ fontStretch: '80%' }}>{team.abbreviation}</span>
-          <span className="mt-1 block truncate text-sm">{team.name.split(' ').at(-1)}</span>
+          <span className="block text-2xl leading-none font-bold" style={{ fontStretch: '80%' }}>{team?.abbreviation ?? 'TBD'}</span>
+          <span className="mt-1 block truncate text-sm">{team ? team.name.split(' ').at(-1) : 'Por definir'}</span>
           {won && <span className="block text-sm font-bold text-turf">Ganó</span>}
         </span>
         {score !== null && <span className={`text-3xl tabular-nums ${won ? 'font-bold' : 'text-muted'}`}>{score}</span>}
       </span>
     );
     const base = `min-w-0 flex-1 ${color} ${home ? 'rounded-r-md' : 'rounded-l-md'}`;
-    return onPick ? (
+    return onPick && team ? (
       <button type="button" className={`${base} hover:bg-flag/40 ${isPicked ? 'hover:bg-flag' : ''}`} aria-pressed={isPicked} aria-label={`Gana ${team.name}`} onClick={() => onPick(team.id)}>
         {content}
       </button>

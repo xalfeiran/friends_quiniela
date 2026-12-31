@@ -17,8 +17,19 @@ enum RoundKind: string
             self::Regular => 0,
             self::WildCard => 1,
             self::Divisional => 2,
-            self::Conference => 4,
-            self::SuperBowl => 8,
+            self::Conference => 5,
+            self::SuperBowl => 10,
+        };
+    }
+
+    /** Partidos de la ronda en el formato actual de la NFL. */
+    public function expectedGames(): int
+    {
+        return match ($this) {
+            self::Regular, self::SuperBowl => 1,
+            self::WildCard => 6,
+            self::Divisional => 4,
+            self::Conference => 2,
         };
     }
 

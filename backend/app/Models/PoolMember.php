@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['pool_id', 'user_id', 'tiebreaker_total'])]
+#[Fillable(['pool_id', 'user_id'])]
 class PoolMember extends Model
 {
     public function user(): BelongsTo
@@ -27,6 +27,6 @@ class PoolMember extends Model
 
     protected function casts(): array
     {
-        return ['tiebreaker_total' => 'integer', 'user_id' => 'integer'];
+        return ['user_id' => 'integer'];
     }
 }

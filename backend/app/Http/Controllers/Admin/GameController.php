@@ -56,10 +56,12 @@ class GameController extends Controller
         return new GameResource(Game::create($data)->load('awayTeam', 'homeTeam'));
     }
 
-    /** Horario y marcador. Para cambiar equipos hay que borrar el juego y crearlo de nuevo. */
+    /** Horario, marcador y equipos. Los equipos ya no cambian cuando alguien eligió. */
     public function update(Request $request, Game $game): GameResource
     {
         $data = $request->validate([
+            'away_team_id' => ['required_with:home_team_id', 'integer', 'exists:teams,id'],
+            'home_team_id' => ['required_with:away_team_id', 'integer', 'exists:teams,id', 'different:away_team_id'],
             'starts_at' => ['sometimes', 'date'],
             'status' => ['sometimes', Rule::enum(GameStatus::class)],
             'away_score' => ['sometimes', 'nullable', 'integer', 'between:0,200'],
@@ -77,6 +79,12 @@ class GameController extends Controller
         // Una vez cerrado no se reabre: las predicciones de los demás ya fueron visibles.
         if ($wasLocked && ! $game->isLocked()) {
             throw ValidationException::withMessages(['status' => 'El partido ya se cerró y no se puede reabrir.']);
+        }
+        if ($game->isDirty(['away_team_id', 'home_team_id']) && $game->picks()->exists()) {
+            throw ValidationException::withMessages(['away_team_id' => 'Ya hay predicciones en este partido; no se pueden cambiar los equipos.']);
+        }
+        if ($game->status !== GameStatus::Scheduled && ! $game->hasTeams()) {
+            throw ValidationException::withMessages(['status' => 'Primero define los dos equipos.']);
         }
         if ($game->status === GameStatus::Final) {
             if ($game->away_score === null || $game->home_score === null) {

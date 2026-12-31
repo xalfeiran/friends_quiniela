@@ -7,6 +7,7 @@ use App\Http\Resources\PoolResource;
 use App\Models\Pool;
 use App\Models\PoolMember;
 use App\Services\Balance;
+use App\Services\Prizes;
 use App\Services\RecentResults;
 use App\Services\Standings;
 use Illuminate\Http\JsonResponse;
@@ -32,13 +33,15 @@ class PoolController extends Controller
         return $this->detail($request, $pool);
     }
 
-    /** Pantalla de inicio: tabla general y últimos resultados. */
-    public function home(Request $request, Pool $pool, Standings $standings, RecentResults $results): JsonResponse
+    /** Pantalla de inicio: tabla general, premios y últimos resultados. */
+    public function home(Request $request, Pool $pool, Standings $standings, Prizes $prizes, RecentResults $results): JsonResponse
     {
         Gate::authorize('view', $pool);
+        $rows = $standings->for($pool);
 
         return response()->json(['data' => [
-            'standings' => $standings->for($pool),
+            'standings' => $rows,
+            'prizes' => $prizes->for($pool, $rows),
             'recent_results' => $results->for($pool)->map(fn (array $row) => [
                 ...(new GameResource($row['game']))->resolve($request),
                 'round_name' => $row['game']->round->name,

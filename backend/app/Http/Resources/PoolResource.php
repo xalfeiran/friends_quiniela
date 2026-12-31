@@ -18,6 +18,7 @@ class PoolResource extends JsonResource
             'round_points' => $this->round_points,
             'fee_type' => $this->fee_type,
             'fee_cents' => $this->fee_cents,
+            'round_prize_cents' => $this->round_prize_cents,
             'manager_name' => $this->manager?->name,
             'members_count' => $this->whenCounted('members'),
             'can_manage' => $canManage,
